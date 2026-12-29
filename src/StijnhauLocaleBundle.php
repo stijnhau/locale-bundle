@@ -31,6 +31,9 @@ final class StijnhauLocaleBundle extends AbstractBundle
         $services->set(Locales::class)
             ->args(['%kernel.enabled_locales%', '%kernel.default_locale%']);
 
+        $services->set(RecipientTranslator::class)
+            ->args([service('translator'), service('translation.locale_switcher'), service(Locales::class)]);
+
         $services->set(LocaleListener::class)
             ->args([service(Locales::class), service('security.helper'), service('translation.locale_switcher')])
             ->tag('kernel.event_subscriber');

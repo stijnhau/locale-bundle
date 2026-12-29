@@ -7,9 +7,11 @@ namespace Stijnhau\LocaleBundle\Tests;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Stijnhau\LocaleBundle\Locales;
+use Stijnhau\LocaleBundle\RecipientTranslator;
 use Stijnhau\LocaleBundle\Tests\App\User;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Translation\TranslatableMessage;
 
 final class LocaleTest extends WebTestCase
 {
@@ -115,6 +117,27 @@ final class LocaleTest extends WebTestCase
         self::assertSame('en', $locales->forUser(new User()));
         self::assertSame('en', $locales->forUser((new User())->setLocale('de')));
         self::assertSame(['en' => 'English'], (new Locales([], 'en'))->all());
+    }
+
+    public function testWritingToSomeoneInTheirLanguage(): void
+    {
+        $container = static::getContainer();
+        $recipients = $container->get('test.recipient_translator');
+        self::assertInstanceOf(RecipientTranslator::class, $recipients);
+        $container->get('translation.locale_switcher')->setLocale('fr');
+
+        $dutch = (new User())->setLocale('nl');
+        self::assertSame('Hallo', $recipients->trans($dutch, 'hello'));
+        self::assertSame('Hallo per mail', $recipients->trans($dutch, new TranslatableMessage('hello', domain: 'mail')));
+        // Never picked one, or one that's gone: the language of the moment.
+        self::assertSame('Bonjour', $recipients->trans(new User(), 'hello'));
+        self::assertSame('Bonjour', $recipients->trans((new User())->setLocale('de'), 'hello'));
+
+        try {
+            $recipients->run($dutch, static fn () => throw new \LogicException());
+        } catch (\LogicException) {
+        }
+        self::assertSame('fr', $container->get('translator')->getLocale());
     }
 
     private function assertLanguage(string $expected, string $path, string $browser, int $status = 200): void

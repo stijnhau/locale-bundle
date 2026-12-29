@@ -17,6 +17,8 @@ Error pages as well, including a 404 for a page that doesn't exist.
 | `EventListener\LocaleListener` | Picks the language of each request |
 | `Model\LocaleTrait` | The user's `locale` column |
 | `Locales` | The languages on offer, and `forUser()` for mails and notifications |
+| `RecipientTranslator` | Translates for someone else, in their language |
+| `StoredMessage` | Keeps a text in the database untranslated, for a reader who comes later |
 | `available_locales()` | Twig function, `code => name`, each language named in itself (Français) |
 
 The buttons, links or dropdown stay in the app.
@@ -86,6 +88,37 @@ A mail or push notification is often sent from a page of another user, or from a
 $locale = $this->locales->forUser($recipient); // Stijnhau\LocaleBundle\Locales
 $subject = $this->translator->trans('mail.subject', locale: $locale);
 ```
+
+Or have `RecipientTranslator` do it. `run()` switches the translator, the router and Twig, and switches back afterwards:
+
+```php
+$text = $this->recipientTranslator->trans($recipient, new TranslatableMessage('mail.subject'));
+
+$this->recipientTranslator->run($recipient, function () use ($recipient): void {
+    // everything in here is in the recipient's language
+});
+```
+
+The language is only switched while that code runs. A `TemplatedEmail` that a Messenger worker sends is rendered later, so put the language on the mail itself:
+
+```php
+$locale = $this->locales->forUser($recipient);
+$email->subject($this->translator->trans('mail.subject', locale: $locale))->locale($locale);
+```
+
+For someone who never picked a language, `forUser()` gives the default one and `RecipientTranslator` the current one: the request's, or the default in a worker.
+
+## Texts that are read later
+
+A text saved for later (a news item, a line in a digest) should be in the language of whoever reads it. `StoredMessage` splits a `TranslatableMessage` into a message id and parameters, for a string and a JSON column, and puts it back together:
+
+```php
+[$this->body, $this->parameters] = StoredMessage::encode($text);
+
+return StoredMessage::decode($this->body, $this->parameters); // {{ item.message|trans }}
+```
+
+Parameters can be texts, numbers, booleans, null, `Stringable` objects and other `TranslatableMessage`s. Anything else, such as a date, is refused with an `InvalidArgumentException`. The parameter name `@domain` is taken: it holds the text's domain when that isn't `messages`.
 
 ## Pages with their own language
 

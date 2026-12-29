@@ -6,6 +6,7 @@ namespace Stijnhau\LocaleBundle\Tests\App;
 
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Stijnhau\LocaleBundle\Locales;
+use Stijnhau\LocaleBundle\RecipientTranslator;
 use Stijnhau\LocaleBundle\StijnhauLocaleBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -56,6 +57,7 @@ final class TestKernel extends Kernel
             'default_locale' => 'en',
             // The default isn't the first one on purpose.
             'enabled_locales' => ['fr', 'en', 'nl'],
+            'translator' => ['default_path' => __DIR__.'/translations'],
             'error_controller' => PageController::class.'::error',
         ]);
         $container->extension('doctrine', [
@@ -76,6 +78,7 @@ final class TestKernel extends Kernel
         $services = $container->services();
         $services->set(PageController::class)->args([service('translator'), service('twig')])->tag('controller.service_arguments')->public();
         $services->alias('test.locales', Locales::class)->public();
+        $services->alias('test.recipient_translator', RecipientTranslator::class)->public();
     }
 
     protected function configureRoutes(RoutingConfigurator $routes): void
